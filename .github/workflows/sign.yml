@@ -86,12 +86,13 @@ jobs:
           IDENTITY=$(security find-identity -v -p codesigning build.keychain | grep "iPhone Distribution" | head -1 | awk '{print $2}')
           echo "Using identity: $IDENTITY"
 
-          find "$APP_PATH" -name "*.dylib" -o -name "*.framework" | while read f; do
-            codesign --force --sign "$IDENTITY" --keychain build.keychain "$f" 2>/dev/null || true
-          done
+          # توقيع كل الملفات الداخلية بالتوازي (أسرع بكثير من التوقيع واحد واحد)
+          find "$APP_PATH" \( -name "*.dylib" -o -name "*.framework" -o -name "*.appex" \) -print0 \
+            | xargs -0 -P "$(sysctl -n hw.ncpu)" -I{} \
+              codesign --force --sign "$IDENTITY" --keychain build.keychain {} 2>/dev/null || true
 
-          codesign --force --sign "$IDENTITY" \
-            --entitlements <(echo '<?xml version="1.0" encoding="UTF-8"?>
+          cat > entitlements.plist << 'ENTEOF'
+          <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>application-identifier</key><string>3YYH3MTSSU.com.apps.epid</string>
@@ -101,12 +102,17 @@ jobs:
               <string>3YYH3MTSSU.*</string>
               <string>com.apple.token</string>
             </array>
-          </dict></plist>') \
+          </dict></plist>
+          ENTEOF
+
+          codesign --force --sign "$IDENTITY" \
+            --entitlements entitlements.plist \
             --keychain build.keychain \
             "$APP_PATH"
 
           cd extracted
-          zip -qr "../${{ env.APP_NAME }}_signed.ipa" Payload/
+          # ضغط سريع (-1) بدل الضغط الافتراضي الأقصى؛ ثبات الملفات مهم أكثر من حجمها هنا
+          zip -qr -1 -X "../${{ env.APP_NAME }}_signed.ipa" Payload/
           cd ..
 
           codesign --verify --verbose "$APP_PATH" && echo "✅ التوقيع صحيح" || echo "⚠️ تحقق من التوقيع"
