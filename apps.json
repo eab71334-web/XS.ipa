@@ -1,5 +1,12 @@
 [
   {
+    "name": "MySign-test",
+    "icon": "",
+    "ipa": "https://github.com/eab71334-web/XS.ipa/releases/download/app-46969341558/MySign-test_signed.ipa",
+    "date": "2026-12-02",
+    "run_id": "46969341558"
+  },
+  {
     "name": "KSign",
     "icon": "icons/KSign.png",
     "ipa": "https://github.com/eab71334-web/XS.ipa/releases/download/app-46968721813/KSign_signed.ipa",
